@@ -88,7 +88,7 @@ impl Debounced {
             false => Trigger::FallingEdge,
         };
         let timeout = timeout.map(|seconds| Duration::from_millis((seconds * 1000.0) as u64));
-        self.inner.pin.set_interrupt(trigger).unwrap();
+        self.inner.pin.set_interrupt(trigger, None).unwrap();
         loop {
             self.inner.pin.poll_interrupt(true, timeout).unwrap();
             // Check that enough time has passed since the last press
