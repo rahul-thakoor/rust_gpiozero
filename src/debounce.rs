@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use crate::Button;
-use rppal::gpio::{self, Level, Trigger};
+use rppal::gpio::{self, Level};
 
 /// Adds `.debounce()` method to [`Button`] for converting to a [`Debounced`] button
 pub trait Debounce {
@@ -83,10 +83,7 @@ impl Debounced {
     }
 
     fn wait_for(&mut self, timeout: Option<f32>, active: bool) {
-        let trigger = match active {
-            true => Trigger::RisingEdge,
-            false => Trigger::FallingEdge,
-        };
+        let trigger = self.inner.trigger(active);
         let timeout = timeout.map(|seconds| Duration::from_millis((seconds * 1000.0) as u64));
         self.inner.pin.set_interrupt(trigger).unwrap();
         loop {
