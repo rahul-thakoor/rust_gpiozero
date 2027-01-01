@@ -57,14 +57,24 @@ impl InputDevice {
     impl_io_device!();
 }
 
+// A pull-up input is active low, so activation is a falling edge.
+fn trigger_for(active_high: bool, active: bool) -> Trigger {
+    if active_high == active {
+        Trigger::RisingEdge
+    } else {
+        Trigger::FallingEdge
+    }
+}
+
 macro_rules! impl_events_mixin {
     () => {
+        pub(crate) fn trigger(&self, active: bool) -> Trigger {
+            trigger_for(self.active_state, active)
+        }
+
         /// Pause the program until the device is activated, or the timeout is reached.
         fn wait_for(&mut self, timeout: Option<f32>, active: bool) {
-            let trigger = match active {
-                true => Trigger::RisingEdge,
-                false => Trigger::FallingEdge,
-            };
+            let trigger = self.trigger(active);
             let timeout = timeout.map(|seconds| Duration::from_millis((seconds * 1000.0) as u64));
             self.pin.set_interrupt(trigger).unwrap();
             self.pin.poll_interrupt(true, timeout).unwrap();
@@ -223,15 +233,29 @@ impl Button {
     where
         C: FnMut(Level) + Send + 'static,
     {
-        let trigger = match active {
-            true => Trigger::RisingEdge,
-            false => Trigger::FallingEdge,
-        };
+        let trigger = self.trigger(active);
         self.pin.set_async_interrupt(trigger, action)
     }
 
     /// Removes all previously configured async trigger(s) (E.g. `when_pressed`/`when_released`)
     pub fn clear_async_interrupt(&mut self) -> Result<(), gpio::Error> {
         self.pin.clear_async_interrupt()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{trigger_for, Trigger};
+
+    #[test]
+    fn pull_up_activates_on_falling_edge() {
+        assert_eq!(trigger_for(false, true), Trigger::FallingEdge);
+        assert_eq!(trigger_for(false, false), Trigger::RisingEdge);
+    }
+
+    #[test]
+    fn pull_down_activates_on_rising_edge() {
+        assert_eq!(trigger_for(true, true), Trigger::RisingEdge);
+        assert_eq!(trigger_for(true, false), Trigger::FallingEdge);
     }
 }
